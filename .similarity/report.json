@@ -1,9 +1,9 @@
 {
-  "generated": "7988a7159531aabe1728f7ccd5ab7741d809e2f3",
+  "generated": "a1b2ecb19c3bb43e70104d6ce201eeac3e1c70a3",
   "minChars": 100,
   "threshold": 0.6,
-  "fileCount": 146,
-  "pupilCount": 10,
+  "fileCount": 149,
+  "pupilCount": 11,
   "skipped": [
     {
       "path": "BOBROWSKI_ALAN/26_10_2026/1.py",
@@ -39,6 +39,11 @@
       "path": "PAWLOWSKI_FILIP/16_11_2026/number_utils.py",
       "pupil": "PAWLOWSKI_FILIP",
       "chars": 61
+    },
+    {
+      "path": "snake/tests/__init__.py",
+      "pupil": "snake",
+      "chars": 0
     }
   ],
   "flagged": [
