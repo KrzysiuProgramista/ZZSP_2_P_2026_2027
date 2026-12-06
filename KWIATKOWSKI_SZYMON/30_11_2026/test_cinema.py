@@ -24,3 +24,12 @@ def test_reserve_seats_and_price():
     assert b["status"] == "HELD"
     assert b["price"] == Decimal("50.00")
     assert c.available_seats("S1", t0) == []
+
+def test_hold_expires():
+    t0 = datetime(2026, 12, 10, 12, 0)
+    c = Cinema()
+    c.add_showing("S1", "Bajka", t0 + timedelta(hours=2), {"A1": "STD"}, {"STD": Decimal("20.00")})
+    b = c.reserve_seats("S1", "U1", ["A1"], now=t0, hold_minutes=10)
+    assert c.expire_holds(t0 + timedelta(minutes=10)) == 1
+    assert b["status"] == "EXPIRED"
+    assert c.available_seats("S1", t0 + timedelta(minutes=10)) == ["A1"]
