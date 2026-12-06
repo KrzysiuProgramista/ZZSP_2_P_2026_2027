@@ -33,3 +33,13 @@ def test_hold_expires():
     assert c.expire_holds(t0 + timedelta(minutes=10)) == 1
     assert b["status"] == "EXPIRED"
     assert c.available_seats("S1", t0 + timedelta(minutes=10)) == ["A1"]
+
+def test_confirm_booking():
+    t0 = datetime(2026, 12, 10, 12, 0)
+    c = Cinema()
+    c.add_showing("S1", "Bajka", t0 + timedelta(hours=2), {"A1": "STD"}, {"STD": Decimal("20.00")})
+    b = c.reserve_seats("S1", "U1", ["A1"], now=t0, hold_minutes=10)
+    c.confirm_booking(b["id"], "PAY1", now=t0 + timedelta(minutes=2))
+    assert b["status"] == "CONFIRMED"
+    with pytest.raises(ValueError):
+        c.confirm_booking(b["id"], "PAY2", now=t0 + timedelta(minutes=15))
