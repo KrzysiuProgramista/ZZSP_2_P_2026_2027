@@ -61,3 +61,14 @@ class Cinema:
             "pay_ref": None,
         }
         return self.bookings[bid]
+
+    def confirm_booking(self, booking_id, payment_ref, now):
+        if not payment_ref:
+            raise ValueError("Brak płatności")
+        self.expire_holds(now)
+        b = self.bookings[booking_id]
+        if b["status"] != "HELD":
+            raise ValueError("Nie można potwierdzić")
+        b["status"] = "CONFIRMED"
+        b["pay_ref"] = payment_ref
+        return b
