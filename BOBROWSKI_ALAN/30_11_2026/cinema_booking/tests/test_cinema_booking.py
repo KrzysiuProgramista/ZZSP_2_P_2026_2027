@@ -228,3 +228,64 @@ def test_confirm_at_or_after_expiry_fails_and_marks_expired():
     assert booking.status == BookingStatus.EXPIRED
     assert "A1" in system.available_seats("S1", now=after_expiry)
 
+# --- D. Cancellation & State transitions ---
+
+
+def test_cancel_held_booking_before_screening_releases_seats():
+    system, now = make_system_with_showing()
+    booking = system.reserve_seats("S1", "C1", ["A1", "A2"], now=now)
+
+    cancelled = system.cancel_booking(booking.booking_id, now=now + timedelta(minutes=2))
+    assert cancelled.status == BookingStatus.CANCELLED
+    assert set(system.available_seats("S1", now=now + timedelta(minutes=2))) == {
+        "A1",
+        "A2",
+        "B1",
+        "B2",
+    }
+
+
+def test_cancel_confirmed_booking_one_second_before_screening_starts():
+    screening_start = datetime(2026, 12, 10, 20, 0, 0)
+    system, now = make_system_with_showing(starts_at=screening_start)
+    booking = system.reserve_seats("S1", "C1", ["B1"], now=now)
+    system.confirm_booking(booking.booking_id, payment_reference="PAY-999", now=now)
+
+    one_sec_before_start = screening_start - timedelta(seconds=1)
+    cancelled = system.cancel_booking(booking.booking_id, now=one_sec_before_start)
+    assert cancelled.status == BookingStatus.CANCELLED
+    assert "B1" in system.available_seats("S1", now=one_sec_before_start)
+
+
+@pytest.mark.parametrize("offset_seconds", [0, 1])
+def test_cannot_cancel_at_or_after_screening_starts(offset_seconds):
+    screening_start = datetime(2026, 12, 10, 20, 0, 0)
+    system, now = make_system_with_showing(starts_at=screening_start)
+    booking = system.reserve_seats("S1", "C1", ["A1"], now=now)
+    system.confirm_booking(booking.booking_id, payment_reference="PAY-555", now=now)
+
+    at_or_after_start = screening_start + timedelta(seconds=offset_seconds)
+    with pytest.raises(InvalidOperationError):
+        system.cancel_booking(booking.booking_id, now=at_or_after_start)
+    assert booking.status == BookingStatus.CONFIRMED
+
+
+def test_terminal_states_cannot_be_confirmed_or_cancelled():
+    system, now = make_system_with_showing()
+
+    # CANCELLED is terminal
+    b1 = system.reserve_seats("S1", "C1", ["A1"], now=now)
+    system.cancel_booking(b1.booking_id, now=now)
+    with pytest.raises(InvalidOperationError):
+        system.confirm_booking(b1.booking_id, payment_reference="PAY-1", now=now)
+    with pytest.raises(InvalidOperationError):
+        system.cancel_booking(b1.booking_id, now=now)
+
+    # EXPIRED is terminal
+    b2 = system.reserve_seats("S1", "C2", ["A2"], now=now, hold_minutes=10)
+    later = b2.expires_at + timedelta(minutes=1)
+    system.expire_holds(now=later)
+    with pytest.raises(InvalidOperationError):
+        system.confirm_booking(b2.booking_id, payment_reference="PAY-2", now=later)
+    with pytest.raises(InvalidOperationError):
+        system.cancel_booking(b2.booking_id, now=later)
