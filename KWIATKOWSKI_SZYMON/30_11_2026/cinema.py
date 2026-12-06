@@ -22,3 +22,19 @@ class Cinema:
             "seats": seats,
             "prices": prices,
         }
+
+    def expire_holds(self, now):
+        count = 0
+        for b in self.bookings.values():
+            if b["status"] == "HELD" and now >= b["expires_at"]:
+                b["status"] = "EXPIRED"
+                count += 1
+        return count
+
+    def available_seats(self, showing_id, now):
+        self.expire_holds(now)
+        busy = []
+        for b in self.bookings.values():
+            if b["showing_id"] == showing_id and b["status"] in ("HELD", "CONFIRMED"):
+                busy.extend(b["seats"])
+        return [s for s in self.showings[showing_id]["seats"] if s not in busy]
