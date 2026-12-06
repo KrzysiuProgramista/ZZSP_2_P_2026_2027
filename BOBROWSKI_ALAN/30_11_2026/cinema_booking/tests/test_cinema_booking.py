@@ -172,3 +172,59 @@ def test_prevent_double_booking_across_customers():
 
     with pytest.raises(SeatUnavailableError):
         system.reserve_seats("S1", "C2", ["A1"], now=now)
+
+# --- C. Confirmation and expiry (including boundaries) ---
+
+
+def test_confirm_held_booking_one_second_before_expiry():
+    system, now = make_system_with_showing()
+    booking = system.reserve_seats("S1", "C1", ["A1"], now=now, hold_minutes=10)
+
+    one_sec_before_expiry = booking.expires_at - timedelta(seconds=1)
+    confirmed = system.confirm_booking(
+        booking.booking_id,
+        payment_reference="PAY-001",
+        now=one_sec_before_expiry,
+    )
+    assert confirmed.status == BookingStatus.CONFIRMED
+    assert confirmed.payment_reference == "PAY-001"
+    assert "A1" not in system.available_seats("S1", now=one_sec_before_expiry)
+
+
+@pytest.mark.parametrize("blank_ref", ["", "   "])
+def test_confirm_requires_non_empty_payment_reference(blank_ref):
+    system, now = make_system_with_showing()
+    booking = system.reserve_seats("S1", "C1", ["A1"], now=now)
+    with pytest.raises(ValidationError):
+        system.confirm_booking(booking.booking_id, payment_reference=blank_ref, now=now)
+
+
+def test_hold_expires_at_exact_expiry_boundary_and_releases_seat():
+    system, now = make_system_with_showing()
+    booking = system.reserve_seats("S1", "C1", ["A1"], now=now, hold_minutes=10)
+
+    # Before expiry: 0 expired
+    assert system.expire_holds(now=booking.expires_at - timedelta(seconds=1)) == 0
+    assert booking.status == BookingStatus.HELD
+
+    # At exact expiry boundary: expires and releases seat
+    expired_count = system.expire_holds(now=booking.expires_at)
+    assert expired_count == 1
+    assert booking.status == BookingStatus.EXPIRED
+    assert "A1" in system.available_seats("S1", now=booking.expires_at)
+
+
+def test_confirm_at_or_after_expiry_fails_and_marks_expired():
+    system, now = make_system_with_showing()
+    booking = system.reserve_seats("S1", "C1", ["A1"], now=now, hold_minutes=10)
+
+    after_expiry = booking.expires_at + timedelta(seconds=1)
+    with pytest.raises(InvalidOperationError):
+        system.confirm_booking(
+            booking.booking_id,
+            payment_reference="PAY-LATE",
+            now=after_expiry,
+        )
+    assert booking.status == BookingStatus.EXPIRED
+    assert "A1" in system.available_seats("S1", now=after_expiry)
+
