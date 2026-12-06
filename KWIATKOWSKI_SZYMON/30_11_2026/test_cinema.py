@@ -43,3 +43,17 @@ def test_confirm_booking():
     assert b["status"] == "CONFIRMED"
     with pytest.raises(ValueError):
         c.confirm_booking(b["id"], "PAY2", now=t0 + timedelta(minutes=15))
+
+def test_cancel_booking():
+    t0 = datetime(2026, 12, 10, 12, 0)
+    start = t0 + timedelta(hours=1)
+    c = Cinema()
+    c.add_showing("S1", "Bajka", start, {"A1": "STD"}, {"STD": Decimal("20.00")})
+    b = c.reserve_seats("S1", "U1", ["A1"], now=t0)
+    c.cancel_booking(b["id"], now=t0 + timedelta(minutes=10))
+    assert b["status"] == "CANCELLED"
+    assert c.available_seats("S1", t0) == ["A1"]
+
+    b2 = c.reserve_seats("S1", "U2", ["A1"], now=t0)
+    with pytest.raises(ValueError):
+        c.cancel_booking(b2["id"], now=start)
