@@ -15,3 +15,12 @@ def test_available_seats():
     c = Cinema()
     c.add_showing("S1", "Bajka", t0 + timedelta(hours=2), {"A1": "STD", "B1": "VIP"}, {"STD": Decimal("20.00"), "VIP": Decimal("30.00")})
     assert c.available_seats("S1", t0) == ["A1", "B1"]
+
+def test_reserve_seats_and_price():
+    t0 = datetime(2026, 12, 10, 12, 0)
+    c = Cinema()
+    c.add_showing("S1", "Bajka", t0 + timedelta(hours=2), {"A1": "STD", "B1": "VIP"}, {"STD": Decimal("20.00"), "VIP": Decimal("30.00")})
+    b = c.reserve_seats("S1", "U1", ["A1", "B1"], now=t0)
+    assert b["status"] == "HELD"
+    assert b["price"] == Decimal("50.00")
+    assert c.available_seats("S1", t0) == []
