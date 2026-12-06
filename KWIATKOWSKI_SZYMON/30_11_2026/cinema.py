@@ -72,3 +72,13 @@ class Cinema:
         b["status"] = "CONFIRMED"
         b["pay_ref"] = payment_ref
         return b
+
+    def cancel_booking(self, booking_id, now):
+        self.expire_holds(now)
+        b = self.bookings[booking_id]
+        if now >= self.showings[b["showing_id"]]["starts_at"]:
+            raise ValueError("Film już się zaczął")
+        if b["status"] not in ("HELD", "CONFIRMED"):
+            raise ValueError("Nie można anulować")
+        b["status"] = "CANCELLED"
+        return b
